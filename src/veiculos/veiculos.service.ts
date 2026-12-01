@@ -77,6 +77,8 @@ export class VeiculosService {
         select: {
         categoria_veiculo_id: true,
         categoria_veiculo_nome: true,
+        categoria_veiculo_descricao: true,
+        categoria_veiculo_valor_diaria: true,
         categoria_veiculo_ativo: true,
         categoria_veiculo_status: true,
         },
@@ -86,6 +88,8 @@ export class VeiculosService {
         ...categoria,
         categoria_veiculo_id:
         categoria.categoria_veiculo_id.toString(),
+        categoria_veiculo_valor_diaria:
+        categoria.categoria_veiculo_valor_diaria.toString(),
     }));
     }
 
@@ -156,6 +160,105 @@ export class VeiculosService {
         veiculo_id: veiculoAtualizado.veiculo_id.toString(),
         categoria_veiculo_id:
         veiculoAtualizado.categoria_veiculo_id.toString(),
+    };
+    }
+
+    async buscar_por_id(id: string) {
+    const veiculo = await this.buscar_veiculo_ou_falhar(id);
+    return this.serializar_veiculo(veiculo);
+    }
+
+    // Diária da categoria do veículo. Usada pela Reserva para calcular o valor estimado.
+    async buscar_diaria(id: string) {
+    const veiculo = await this.buscar_veiculo_ou_falhar(id);
+
+    const categoria = await this.prisma.categoria_veiculo.findUnique({
+        where: { categoria_veiculo_id: veiculo.categoria_veiculo_id },
+        select: { categoria_veiculo_valor_diaria: true },
+    });
+
+    if (!categoria) {
+        throw new NotFoundException('Categoria do veículo não encontrada.');
+    }
+
+    return {
+        veiculo_id: veiculo.veiculo_id.toString(),
+        categoria_veiculo_id: veiculo.categoria_veiculo_id.toString(),
+        valor_diaria: categoria.categoria_veiculo_valor_diaria.toString(),
+    };
+    }
+
+    // Bloqueios ativos (ex.: manutenção) que se sobrepõem ao período informado.
+    async listar_bloqueios(id: string, inicio: string, fim: string) {
+    const veiculo = await this.buscar_veiculo_ou_falhar(id);
+
+    const dataInicio = new Date(inicio);
+    const dataFim = new Date(fim);
+
+    if (isNaN(dataInicio.getTime()) || isNaN(dataFim.getTime())) {
+        throw new BadRequestException('Datas inválidas.');
+    }
+
+    if (dataFim <= dataInicio) {
+        throw new BadRequestException(
+        'A data final deve ser posterior à data inicial.',
+        );
+    }
+
+    const bloqueios = await this.prisma.bloqueio_veiculo.findMany({
+        where: {
+        veiculo_id: veiculo.veiculo_id,
+        AND: [
+            {
+            OR: [
+                { bloqueio_veiculo_ativo: null },
+                { bloqueio_veiculo_ativo: { not: 0 } },
+            ],
+            },
+            { bloqueio_veiculo_data_inicio: { lt: dataFim } },
+            { bloqueio_veiculo_data_final: { gt: dataInicio } },
+        ],
+        },
+        orderBy: { bloqueio_veiculo_data_inicio: 'asc' },
+    });
+
+    return bloqueios.map((bloqueio) => ({
+        bloqueio_veiculo_id: bloqueio.bloqueio_veiculo_id.toString(),
+        veiculo_id: bloqueio.veiculo_id.toString(),
+        referencia_externa_id:
+        bloqueio.bloqueio_veiculo_referencia_externa_id.toString(),
+        tipo: bloqueio.bloqueio_veiculo_tipo,
+        data_inicio: bloqueio.bloqueio_veiculo_data_inicio,
+        data_final: bloqueio.bloqueio_veiculo_data_final,
+    }));
+    }
+
+    private parse_id(id: string): bigint {
+    if (!/^[1-9]\d*$/.test(id)) {
+        throw new BadRequestException('ID inválido.');
+    }
+    return BigInt(id);
+    }
+
+    private async buscar_veiculo_ou_falhar(id: string) {
+    const veiculo = await this.prisma.veiculo.findUnique({
+        where: { veiculo_id: this.parse_id(id) },
+    });
+
+    if (!veiculo) {
+        throw new NotFoundException('Veículo não encontrado.');
+    }
+
+    return veiculo;
+    }
+
+    private serializar_veiculo<
+    T extends { veiculo_id: bigint; categoria_veiculo_id: bigint },
+    >(veiculo: T) {
+    return {
+        ...veiculo,
+        veiculo_id: veiculo.veiculo_id.toString(),
+        categoria_veiculo_id: veiculo.categoria_veiculo_id.toString(),
     };
     }
 

@@ -7,6 +7,7 @@ import {
   Patch,
   Delete,
   Param,
+  Query,
 } from '@nestjs/common';
 
 import { VeiculosService } from './veiculos.service.js';
@@ -38,6 +39,26 @@ export class VeiculosController {
   @Post('categorias')
   cadastrar_categoria(@Body() dados: CriarCategoriaDto) {
     return this.veiculosService.cadastrar_categoria(dados);
+  }
+
+  // Declarado depois de 'categorias' para não capturar essa rota.
+  @Get(':id')
+  buscar_por_id(@Param('id') id: string) {
+    return this.veiculosService.buscar_por_id(id);
+  }
+
+  @Get(':id/diaria')
+  buscar_diaria(@Param('id') id: string) {
+    return this.veiculosService.buscar_diaria(id);
+  }
+
+  @Get(':id/bloqueios')
+  listar_bloqueios(
+    @Param('id') id: string,
+    @Query('inicio') inicio: string,
+    @Query('fim') fim: string,
+  ) {
+    return this.veiculosService.listar_bloqueios(id, inicio, fim);
   }
 
   @Patch(':id/quilometragem')
