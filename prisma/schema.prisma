@@ -39,6 +39,19 @@ model bloqueio_veiculo {
   @@index([veiculo_id], map: "fk_vehicle_idx")
 }
 
+model usuario {
+  usuario_id         BigInt   @id @default(autoincrement())
+  usuario_nome       String   @db.VarChar(155)
+  usuario_email      String   @unique(map: "usuario_email_UNIQUE") @db.VarChar(150)
+  usuario_senha      String   @db.VarChar(255)
+  usuario_papel      Int      @db.TinyInt
+  usuario_ativo      Boolean  @default(true)
+  usuario_criado     DateTime @default(now()) @db.DateTime(0)
+  usuario_atualizado DateTime @default(now()) @db.DateTime(0)
+
+  @@map("usuario")
+}
+
 model categoria_veiculo {
   categoria_veiculo_id           BigInt  @id @default(autoincrement())
   categoria_veiculo_nome         String  @db.VarChar(100)
